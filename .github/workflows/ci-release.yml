@@ -1,0 +1,16 @@
+name: CI for release
+
+on:
+  push:
+    branches: [ release ]
+  pull_request:
+    branches: [ release ]
+
+jobs:
+  ci:
+    uses: byeolang/build-common/.github/workflows/build.yml@v0.1.11
+    with:
+      # flagStacker has no builder.py and no tests yet.
+      format: false
+      test-command: ''
+      package: true
