@@ -8,3 +8,9 @@ build/.cmake/
 build/module/
 build/_deps/
 .claude/
+
+# release packaging (by_package)
+CPackConfig.cmake
+CPackSourceConfig.cmake
+_CPack_Packages/
+build/package/
