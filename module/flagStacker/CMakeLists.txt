@@ -8,6 +8,7 @@ FetchContent_Declare(
     SOURCE_SUBDIR build
     GIT_REPOSITORY https://github.com/byeolang/indep/
     GIT_TAG v0.1.2
+    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(indep_dep)
 
