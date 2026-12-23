@@ -10,7 +10,8 @@ jobs:
   ci:
     uses: byeolang/build-common/.github/workflows/build.yml@v0.1.12
     with:
-      # flagStacker has no builder.py and no tests yet.
+      # flagStacker has no builder.py yet.
       format: false
-      test-command: ''
+      flex-bison: true
+      test-command: cd bin && ./test
       package: false

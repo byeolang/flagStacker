@@ -2,15 +2,29 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.14)
 
 include(FetchContent)
 
-# fetching indep:
+# stela and indep stay at commits until every byeol repository is released together.
+# each repository has to name the same ones: only the first declaration counts.
+
+# indep: declared ahead of stela, which asks for v0.1.2.
 FetchContent_Declare(
     indep_dep
     SOURCE_SUBDIR build
     GIT_REPOSITORY https://github.com/byeolang/indep/
-    GIT_TAG v0.1.2
-    GIT_SHALLOW TRUE
+    GIT_TAG 2ff4d165e5d300abf9bc49729d86188781c1f2e4
+    GIT_SHALLOW FALSE
 )
-FetchContent_MakeAvailable(indep_dep)
+
+# fetching stela:
+FetchContent_Declare(
+    stela_dep
+    SOURCE_SUBDIR build
+    GIT_REPOSITORY https://github.com/byeolang/stela/
+    GIT_TAG b7c4e16cacc1194404e02f7c6023d8bc1ea8e26e
+    GIT_SHALLOW FALSE
+)
+FetchContent_MakeAvailable(stela_dep)
+FetchContent_GetProperties(indep_dep)
+FetchContent_GetProperties(stela_dep)
 
 set(moduleName "flagStacker")
 message("building ${moduleName}...")
@@ -23,7 +37,7 @@ foreach(def ${defCandidates})
 endforeach(def)
 add_definitions(${defines})
 
-set(dependencies indep)
+set(dependencies stela)
 
 #  defines:
 #      define libraries:
@@ -50,8 +64,8 @@ ELSE(EMSCRIPTEN)
         GROUP_READ GROUP_EXECUTE
         WORLD_READ WORLD_EXECUTE)
     by_package(
-        TARGETS ${moduleName} indep
-        HEADER_DIRS ${BY_MODULE_DIR} ${indep_dep_SOURCE_DIR}/module)
+        TARGETS ${moduleName} indep clog meta memlite stela
+        HEADER_DIRS ${BY_MODULE_DIR} ${indep_dep_SOURCE_DIR}/module ${stela_dep_SOURCE_DIR}/module)
 ENDIF(EMSCRIPTEN)
 set_target_properties(${moduleName} PROPERTIES SUFFIX ".${BY_LIBRARY_EXTENSION}")
 target_link_libraries(${moduleName} ${dependencies})

@@ -1,7 +1,6 @@
 #include "flagStacker/flag/flag.hpp"
 #include "flagStacker/stacker.hpp"
 #include <regex>
-#include <iostream>
 
 namespace by {
     typedef flag me;
@@ -33,8 +32,10 @@ namespace by {
 
         // handle option arguments:
         if(a.size() < getArgCount() + 1) {
-            std::cerr << std::string("Option `") + getName() + "`needs trailing arguments";
-            return 0;
+            // it's still taken: left behind, a flag matching anything would read the name as its own.
+            s.setError(std::string("missing argument: `") + getName() + "`");
+            tray.clear();
+            return 1;
         }
         deleteOptionCnt += getArgCount();
         for(int n = 1; n < 1 + getArgCount(); n++)
@@ -47,9 +48,8 @@ namespace by {
 
         ncnt deleteOptionCnt = _parseOption(a, tray, s);
         if(deleteOptionCnt <= 0) return NOT_MATCH;
-        if(tray.size() <= 0) return NOT_MATCH;
 
-        res res = _onTake(tray);
+        res res = tray.empty() ? MATCH : _onTake(tray, s);
         _delArgs(a, deleteOptionCnt);
         return res;
     }
@@ -64,6 +64,8 @@ namespace by {
     }
 
     ncnt me::getArgCount() const { return 0; }
+
+    nbool me::isFor(const command&) const { return true; }
 
     void me::_delArgs(flagArgs& a, ncnt deleteOptionCnt) const {
         // remove del in reverse order.

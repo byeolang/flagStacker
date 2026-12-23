@@ -6,7 +6,7 @@
 
 namespace by {
 
-    struct cli;
+    class command;
     class stacker;
 
     typedef std::vector<std::string> strings;
@@ -55,6 +55,10 @@ namespace by {
      *  immediately outputs version and terminates without interpretation once matched (as
      *  most programs do). To terminate immediately after matching, override `_onTake()` to
      *  return EXIT_PROGRAM. For continued operation like bufferSrcFlag, return MATCH.
+     *
+     *  @section command Commands
+     *  A flag is read and applied in order. What has to run after every flag was read,
+     *  such as `install` or `--help`, is a @ref command.
      */
     class _nout flag: public flagable {
     public:
@@ -81,6 +85,9 @@ namespace by {
          */
         virtual ncnt getArgCount() const;
 
+        /** @return false when cmd has no use for this flag, which makes the call an error. */
+        virtual nbool isFor(const command& cmd) const;
+
     protected:
         /**
          * @brief Deletes arguments from the `flagArgs` list.
@@ -91,7 +98,11 @@ namespace by {
          */
         void _delArgs(flagArgs& a, ncnt deleteOptionCnt) const;
 
-        virtual res _onTake(const flagArgs& tray) const = 0;
+        /**
+         * @param tray the name it was called by, then its arguments.
+         * @param s what took this flag. report a bad argument with its setError().
+         */
+        virtual res _onTake(const flagArgs& tray, stacker& s) = 0;
 
         virtual const strings& _getRegExpr() const = 0;
 
