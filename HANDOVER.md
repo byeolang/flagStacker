@@ -19,13 +19,13 @@
 | flagStacker | `main` `9194942` | push됨. **리뷰는 아직.** 테스트 20개 통과 |
 | nebularpods | `wip/merge-stacker` | 기존 CLI 테스트 통과. 리뷰 전 |
 | launcher | `wip/merge-stacker` | 테스트 75개 통과. 리뷰 전. main의 `c689361`(명령별 Flag)은 리뷰 완료 |
-| byeol | `wip/merge-stacker` | 컴파일 통과, 전체 테스트는 실행 중. 리뷰 전 |
+| byeol | `wip/merge-stacker` | 테스트 1210개 통과(커밋 `8e8ef9a69`). 그 뒤 에러 문구 수정 한 줄을 별도 커밋으로 올렸고, **그 커밋은 전체 테스트로 확인하지 못했다**. 리뷰 전 |
 | tool | `main` | 변경 없음. 더 이상 쓰는 곳이 없어지면 정리 대상 |
 
 테스트는 모두 Linux arm64 디버그 빌드 기준이다. Windows, macOS, wasm은 확인하지 않았다.
 
 ## 다음 할 일
-1. flagStacker CI 확인 (이번에 flex-bison과 테스트 실행을 추가했다)
+1. flagStacker CI 확인: run 51307106705, 문서 작성 시점 결과는 build on linux: success, build on windows: success, build on macos: success, check code format with clang-format: skipped (이번에 flex-bison과 테스트 실행을 추가했다)
 2. flagStacker 리뷰. 고치면 새 커밋 ID를 세 브랜치의 CMakeLists.txt에 다시 적는다
 3. nebularpods, launcher, byeol을 하나씩 리뷰하고 main에 반영한 뒤 브랜치를 지운다
 4. byeol의 Windows, wasm 빌드를 CI로 확인
@@ -36,7 +36,7 @@
 - `_onTake(tray, stacker&)`로 바뀌고 const가 빠졌다. 그래서 세 앱의 Flag가 모두 바뀐다.
 - 값을 빠뜨린 `--source --format stela`는 거부되지만 에러가 텍스트로 나온다.
 - `-`로 시작하는 값을 받는다. 같은 옵션을 반복하면 마지막 값이 이긴다.
-- byeol: 인자가 빠진 `-s`가 UNKNOWN_OPTION 에러로 보고된다. `cli` 복사 시 Flag를 두 번 지우던 문제도 고쳤다.
+- byeol: 인자가 빠진 `-s`가 UNKNOWN_OPTION 에러로 보고된다. 이 에러는 main에서도 문구가 깨져 나오던 것이라 함께 고쳤다. `cli` 복사 시 Flag를 두 번 지우던 문제도 고쳤다.
 - launcher: `install`만 쓰면 사용법 대신 "missing argument" 에러가 나온다.
 
 ## 주의
