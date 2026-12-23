@@ -28,14 +28,14 @@ namespace by {
     ncnt me::_parseOption(flagArgs& a, flagArgs& tray, stacker& s) const {
         const std::string& arg = a[0];
         ncnt deleteOptionCnt = 0;
-        if(!canTake(arg)) return 0;
+        WHEN(!canTake(arg)) .ret(0);
 
         std::string matchedArg = arg;
         deleteOptionCnt = 1;
 
         // check option clustring:
         if(_isOptionClustered(arg)) {
-            if(getArgCount() > 0) return 0;
+            WHEN(getArgCount() > 0) .ret(0);
 
             // previous pushed argument will be removed after execution.
             // so, add additional argument with rest of string using `-[\w]` at the begin.
@@ -47,12 +47,9 @@ namespace by {
         tray.push_back(matchedArg);
 
         // handle option arguments:
-        if(!_hasArgs(a, getArgCount(), s)) {
-            // it's still taken: left behind, a flag matching anything would read the name as its own.
-            s.setError(std::string("missing argument: `") + getName() + "`");
-            tray.clear();
-            return 1;
-        }
+        // without them it's still taken: left behind, a flag matching anything would read the name as its own.
+        WHEN(!_hasArgs(a, getArgCount(), s))
+            .ret((s.setError(std::string("missing argument: `") + getName() + "`"), tray.clear(), 1));
         deleteOptionCnt += getArgCount();
         for(int n = 1; n < 1 + getArgCount(); n++)
             tray.push_back(a[n]);
@@ -63,7 +60,7 @@ namespace by {
         flagArgs tray;
 
         ncnt deleteOptionCnt = _parseOption(a, tray, s);
-        if(deleteOptionCnt <= 0) return NOT_MATCH;
+        WHEN(deleteOptionCnt <= 0) .ret(NOT_MATCH);
 
         res res = tray.empty() ? MATCH : _onTake(tray, s);
         _delArgs(a, deleteOptionCnt);
@@ -73,7 +70,7 @@ namespace by {
     nbool me::canTake(const std::string& pattern) const {
         for(const std::string& match: _getRegExpr()) {
             std::regex re(match);
-            if(std::regex_search(pattern, re)) return true;
+            WHEN(std::regex_search(pattern, re)) .ret(true);
         }
 
         return false;

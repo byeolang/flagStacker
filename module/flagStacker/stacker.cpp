@@ -51,10 +51,10 @@ namespace by {
                 r = f->take(a, *this);
                 if(r == NOT_MATCH) continue;
                 _takens.push_back({f, name});
-                if(r == EXIT_PROGRAM) return r;
+                WHEN(r == EXIT_PROGRAM) .ret(r);
                 break;
             }
-            if(r == NOT_MATCH) return r; // if all flags couldn't match the first argument.
+            WHEN(r == NOT_MATCH) .ret(r); // if all flags couldn't match the first argument.
         }
 
         return MATCH;
@@ -62,12 +62,12 @@ namespace by {
 
     nbool me::canTake(const std::string& pattern) const {
         for(const flag* f: getFlags())
-            if(f->canTake(pattern)) return true;
+            WHEN(f->canTake(pattern)) .ret(true);
         return false;
     }
 
     const flags& me::getFlags() const {
-        if(_flags.size() > 0) return _flags;
+        WHEN(_flags.size() > 0) .ret(_flags);
         _initFlags(_flags);
         return _flags;
     }
