@@ -20,6 +20,11 @@ namespace by {
         virtual cmdResult run(const flagArgs& tray, stacker& s) = 0;
         /** @return whether it can show its changes without making them, for @ref dryRunFlag. */
         virtual nbool canPreview() const;
+        /**
+         * @return whether it runs whatever else was given, a bad argument included. only the first
+         *         one runs when several are given.
+         */
+        virtual nbool isPrior() const;
 
     protected:
         res _onTake(const flagArgs& tray, stacker& s) override;

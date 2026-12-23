@@ -27,7 +27,8 @@ namespace by {
      * @endcode
      *
      * a bad argument doesn't stop the reading, so `--format` applies to the error wherever it
-     * stands. nothing runs once there was an error. an instance is good for one command line.
+     * stands. nothing but a prior command, such as `--help`, runs once there was an error.
+     * an instance is good for one command line.
      */
     class _nout stacker: public flagable {
         BY(ME(stacker, flagable))

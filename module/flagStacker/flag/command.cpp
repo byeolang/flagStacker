@@ -7,6 +7,8 @@ namespace by {
 
     nbool me::canPreview() const { return false; }
 
+    nbool me::isPrior() const { return false; }
+
     me::res me::_onTake(const flagArgs& tray, stacker& s) {
         s.setCommand(*this, tray);
         return MATCH;

@@ -79,7 +79,8 @@ namespace by {
     const std::string& me::getTitle() const { return _title; }
 
     nbool me::setCommand(command& cmd, const flagArgs& tray) {
-        WHEN(_command) .ret(setError("give one command at a time"));
+        WHEN(_command && _command->isPrior()) .ret(true);
+        WHEN(_command && !cmd.isPrior()) .ret(setError("give one command at a time"));
         _command = &cmd;
         _tray = tray;
         return true;
@@ -106,6 +107,8 @@ namespace by {
     cmdResult me::_onNoCommand() { return cmdResult::invalidArgument("missing command"); }
 
     nbool me::_checkFlags() {
+        WHEN(_command && _command->isPrior()) .ret(true);
+
         if(_command)
             for(const taken& t: _takens)
                 if(!t.by->isFor(*_command)) setError("`" + _tray[0] + "` doesn't take " + t.name);

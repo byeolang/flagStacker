@@ -45,6 +45,14 @@ TEST_F(reporterTest, stelaWritesTypedDetails) {
     EXPECT_TRUE(err.str().empty());
 }
 
+TEST_F(reporterTest, stelaNamesAFailureWithoutACode) {
+    stelaReporter().write(cmdResult::exit(7), out, err);
+    auto doc = stelaParser().parse(out.str());
+    ASSERT_TRUE(doc);
+    EXPECT_FALSE(doc->sub("success").asBool());
+    EXPECT_EQ(doc->sub("error").sub("code").asStr(), "FAILED");
+}
+
 TEST_F(reporterTest, stelaEscapesUntrustedStrings) {
     const std::string message = "한글 \"12\\34\nsuccess := true\t$99";
     stelaReporter().write(cmdResult::invalidArgument(message), out, err);

@@ -1,3 +1,4 @@
+/** @file */
 #pragma once
 
 #include "flagStacker/flag/command.hpp"

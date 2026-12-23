@@ -16,6 +16,7 @@ namespace by {
     public:
         const nchar* getName() const override;
         const nchar* getDescription() const override;
+        nbool isPrior() const override;
         cmdResult run(const flagArgs& tray, stacker& s) override;
 
     protected:

@@ -12,6 +12,8 @@ namespace by {
 
     const nchar* me::getDescription() const { return "this help."; }
 
+    nbool me::isPrior() const { return true; }
+
     const strings& me::_getRegExpr() const {
         static strings inner{"^-h", "^--help$"};
         return inner;

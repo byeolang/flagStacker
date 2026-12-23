@@ -7,6 +7,22 @@ namespace by {
 
     namespace {
         nbool _isOptionClustered(const std::string& arg) { return arg.size() > 2 && arg[0] == '-' && arg[1] != '-'; }
+
+        nbool _isOption(const std::string& arg, const stacker& s) {
+            WHEN(arg.empty() || arg[0] != '-') .ret(false);
+            // a flag taking even a bare hyphen takes anything, so it tells nothing about arg.
+            for(const flag* f: s.getFlags())
+                WHEN(f->canTake(arg) && !f->canTake("-")) .ret(true);
+            return false;
+        }
+
+        nbool _hasArgs(const flagArgs& a, ncnt count, const stacker& s) {
+            WHEN(a.size() < count + 1) .ret(false);
+            // an option of the program isn't a value: `add --help` must not add `--help`.
+            for(int n = 1; n < 1 + count; n++)
+                WHEN(_isOption(a[n], s)) .ret(false);
+            return true;
+        }
     }
 
     ncnt me::_parseOption(flagArgs& a, flagArgs& tray, stacker& s) const {
@@ -31,7 +47,7 @@ namespace by {
         tray.push_back(matchedArg);
 
         // handle option arguments:
-        if(a.size() < getArgCount() + 1) {
+        if(!_hasArgs(a, getArgCount(), s)) {
             // it's still taken: left behind, a flag matching anything would read the name as its own.
             s.setError(std::string("missing argument: `") + getName() + "`");
             tray.clear();

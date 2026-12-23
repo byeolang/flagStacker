@@ -51,14 +51,12 @@ namespace by {
      *  override `getArgCount()` to specify how many additional arguments to extract.
      *
      *  @section terminating_flags Terminating flags
-     *  bufferSrcFlag needs preliminary work before program start. Conversely, verFlag
-     *  immediately outputs version and terminates without interpretation once matched (as
-     *  most programs do). To terminate immediately after matching, override `_onTake()` to
-     *  return EXIT_PROGRAM. For continued operation like bufferSrcFlag, return MATCH.
+     *  To stop reading right after matching, override `_onTake()` to return EXIT_PROGRAM: no
+     *  command runs then. To continue like bufferSrcFlag, return MATCH.
      *
      *  @section command Commands
      *  A flag is read and applied in order. What has to run after every flag was read,
-     *  such as `install` or `--help`, is a @ref command.
+     *  such as `install`, `--version` or `--help`, is a @ref command.
      */
     class _nout flag: public flagable {
     public:
@@ -81,7 +79,8 @@ namespace by {
 
         /**
          *  when this flag matched to one of args, the value of returning this func will be
-         *  count of continuous argument of this flag.
+         *  count of continuous argument of this flag. an option of the program doesn't count as
+         *  one, but any other value may start with a hyphen.
          */
         virtual ncnt getArgCount() const;
 

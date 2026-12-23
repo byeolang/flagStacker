@@ -39,7 +39,7 @@ namespace by {
         if(!ok) {
             block = new defStela("error");
             root.put(block);
-            block->put(new strStela(res.getCode(), "code"));
+            block->put(new strStela(res.getCode().empty() ? "FAILED" : res.getCode(), "code"));
         }
         if(!res.getMessage().empty()) block->put(new strStela(res.getMessage(), "message"));
         for(const auto& detail: res.getDetails())

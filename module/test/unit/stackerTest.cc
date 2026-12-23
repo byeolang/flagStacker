@@ -155,8 +155,83 @@ TEST_F(stackerTest, theLastOfARepeatedOptionWins) {
 }
 
 TEST_F(stackerTest, anArgumentMayStartWithAHyphen) {
-    EXPECT_EQ(run({"add", "-1", "--from", "--format"}), 0);
-    EXPECT_EQ(out.str(), "added -1 from --format\n");
+    EXPECT_EQ(run({"add", "-1", "--from", "-"}), 0);
+    EXPECT_EQ(out.str(), "added -1 from -\n");
+}
+
+TEST_F(stackerTest, anOptionIsNotAnArgument) {
+    EXPECT_EQ(run({"add", "--dry-run"}), 2);
+    EXPECT_EQ(out.str(), "");
+    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: missing argument: `add <pod>`\n");
+    EXPECT_EQ(run({"add", "hello", "--from", "--format", "stela"}), 2);
+    EXPECT_NE(out.str().find("missing argument"), std::string::npos);
+}
+
+TEST_F(stackerTest, aFlagTakingAnythingMakesNoValueAnOption) {
+    class anyFlag: public listCmd {
+    protected:
+        const strings& _getRegExpr() const override {
+            static strings inner{".*"};
+            return inner;
+        }
+    };
+
+    class anyTool: public podTool {
+    protected:
+        void _initFlags(flags& tray) const override {
+            podTool::_initFlags(tray);
+            tray.push_back(new anyFlag());
+        }
+    };
+
+    EXPECT_EQ(anyTool().run({"add", "-1"}, out, err), 0);
+    EXPECT_EQ(out.str(), "added -1\n");
+    EXPECT_EQ(anyTool().run({"add", "--dry-run"}, out, err), 2);
+}
+
+TEST_F(stackerTest, helpWinsOverAnythingElse) {
+    const std::vector<flagArgs> all = {
+        {"list", "--help"},
+        {"--help", "list"},
+        {"add", "--help"},
+        {"add", "hello", "-h"},
+        {"--help", "--dry-run"},
+        {"--unknown", "--help"},
+        {"--help", "--help"}
+    };
+    for(const flagArgs& a: all) {
+        EXPECT_EQ(run(a), 0);
+        EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
+        EXPECT_EQ(err.str(), "");
+    }
+}
+
+TEST_F(stackerTest, onlyTheFirstPriorCommandRuns) {
+    class priorCmd: public listCmd {
+    public:
+        nbool isPrior() const override { return true; }
+
+    protected:
+        const strings& _getRegExpr() const override {
+            static strings inner{"^prior$"};
+            return inner;
+        }
+    };
+
+    class priorTool: public podTool {
+    protected:
+        void _initFlags(flags& tray) const override {
+            podTool::_initFlags(tray);
+            tray.push_back(new priorCmd());
+        }
+    };
+
+    EXPECT_EQ(priorTool().run({"prior", "--help"}, out, err), 0);
+    EXPECT_EQ(out.str(), "listed\n");
+    out.str("");
+    EXPECT_EQ(priorTool().run({"--help", "prior"}, out, err), 0);
+    EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
+    EXPECT_EQ(out.str().find("listed"), std::string::npos);
 }
 
 TEST_F(stackerTest, aMissingArgumentIsNotLeftForAnotherFlag) {
