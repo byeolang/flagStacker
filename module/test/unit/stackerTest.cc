@@ -1,5 +1,6 @@
 #include <flagStacker.hpp>
 #include <gtest/gtest.h>
+#include <filesystem>
 #include <sstream>
 
 using namespace by;
@@ -27,33 +28,26 @@ namespace {
         BY(ME(addCmd, command))
 
     public:
-        addCmd(const dryRunFlag& dryRun): _dryRun(dryRun) {}
-
-    public:
         const nchar* getName() const override { return "add <pod>"; }
 
         const nchar* getDescription() const override { return "adds a pod."; }
 
         ncnt getArgCount() const override { return 1; }
 
-        nbool canPreview() const override { return true; }
-
         cmdResult run(const flagArgs& tray, stacker&) override {
             if(tray[1] == "throw") throw fs::filesystem_error("no file", std::error_code());
-            return cmdResult::success((_dryRun.isOn() ? "would add " : "added ") + tray[1] + from);
+            return cmdResult::success((isForced ? "replaced " : "added ") + tray[1] + from);
         }
 
     public:
         std::string from;
+        nbool isForced = false;
 
     protected:
         const strings& _getRegExpr() const override {
             static strings inner{"^add$"};
             return inner;
         }
-
-    private:
-        const dryRunFlag& _dryRun;
     };
 
     class fromFlag: public flag {
@@ -86,6 +80,34 @@ namespace {
         addCmd& _cmd;
     };
 
+    class forceFlag: public flag {
+        BY(ME(forceFlag, flag))
+
+    public:
+        forceFlag(addCmd& cmd): _cmd(cmd) {}
+
+    public:
+        const nchar* getName() const override { return "--force"; }
+
+        const nchar* getDescription() const override { return "replaces the pod."; }
+
+        nbool isFor(const command& cmd) const override { return &cmd == &_cmd; }
+
+    protected:
+        const strings& _getRegExpr() const override {
+            static strings inner{"^--force$"};
+            return inner;
+        }
+
+        res _onTake(const flagArgs&, stacker&) override {
+            _cmd.isForced = true;
+            return MATCH;
+        }
+
+    private:
+        addCmd& _cmd;
+    };
+
     class podTool: public stacker {
         BY(ME(podTool, stacker))
 
@@ -94,13 +116,11 @@ namespace {
 
     protected:
         void _initFlags(flags& tray) const override {
-            auto* dryRun = new dryRunFlag();
-            auto* add = new addCmd(*dryRun);
+            auto* add = new addCmd();
             tray.push_back(new listCmd());
             tray.push_back(add);
             tray.push_back(new fromFlag(*add));
-            tray.push_back(new projectFlag());
-            tray.push_back(dryRun);
+            tray.push_back(new forceFlag(*add));
             super::_initFlags(tray);
         }
     };
@@ -118,8 +138,8 @@ namespace {
 } // namespace
 
 TEST_F(stackerTest, runsTheCommandWithOptionsAroundIt) {
-    EXPECT_EQ(run({"--from", "here", "add", "hello", "--dry-run"}), 0);
-    EXPECT_EQ(out.str(), "would add hello from here\n");
+    EXPECT_EQ(run({"--from", "here", "add", "hello", "--force"}), 0);
+    EXPECT_EQ(out.str(), "replaced hello from here\n");
     EXPECT_EQ(run({"list"}), 0);
     EXPECT_EQ(out.str(), "listed\n");
 }
@@ -132,8 +152,7 @@ TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromRunning) {
         {"add"},
         {"list", "--format", "json"},
         {"list", "--format"},
-        {"list", "extra"},
-        {"list", "--project", ""}
+        {"list", "extra"}
     };
     for(const flagArgs& a: all) {
         EXPECT_EQ(run(a), 2);
@@ -143,8 +162,8 @@ TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromRunning) {
 }
 
 TEST_F(stackerTest, refusesAnOptionTheCommandHasNoUseFor) {
-    EXPECT_EQ(run({"list", "--dry-run"}), 2);
-    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: `list` doesn't take --dry-run\n");
+    EXPECT_EQ(run({"list", "--force"}), 2);
+    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: `list` doesn't take --force\n");
     EXPECT_EQ(run({"--from", "here", "list"}), 2);
     EXPECT_EQ(err.str(), "INVALID_ARGUMENT: `list` doesn't take --from\n");
 }
@@ -160,7 +179,7 @@ TEST_F(stackerTest, anArgumentMayStartWithAHyphen) {
 }
 
 TEST_F(stackerTest, anOptionIsNotAnArgument) {
-    EXPECT_EQ(run({"add", "--dry-run"}), 2);
+    EXPECT_EQ(run({"add", "--force"}), 2);
     EXPECT_EQ(out.str(), "");
     EXPECT_EQ(err.str(), "INVALID_ARGUMENT: missing argument: `add <pod>`\n");
     EXPECT_EQ(run({"add", "hello", "--from", "--format", "stela"}), 2);
@@ -186,7 +205,7 @@ TEST_F(stackerTest, aFlagTakingAnythingMakesNoValueAnOption) {
 
     EXPECT_EQ(anyTool().run({"add", "-1"}, out, err), 0);
     EXPECT_EQ(out.str(), "added -1\n");
-    EXPECT_EQ(anyTool().run({"add", "--dry-run"}, out, err), 2);
+    EXPECT_EQ(anyTool().run({"add", "--force"}, out, err), 2);
 }
 
 TEST_F(stackerTest, helpWinsOverAnythingElse) {
@@ -195,7 +214,7 @@ TEST_F(stackerTest, helpWinsOverAnythingElse) {
         {"--help", "list"},
         {"add", "--help"},
         {"add", "hello", "-h"},
-        {"--help", "--dry-run"},
+        {"--help", "--force"},
         {"--unknown", "--help"},
         {"--help", "--help"}
     };
@@ -241,7 +260,7 @@ TEST_F(stackerTest, aMissingArgumentIsNotLeftForAnotherFlag) {
 
 TEST_F(stackerTest, takeOnlyReads) {
     podTool cli;
-    flagArgs a = {"--dry-run", "list", "unknown", "add"};
+    flagArgs a = {"--force", "list", "unknown", "add"};
     EXPECT_EQ(cli.take(a), flag::NOT_MATCH);
     EXPECT_EQ(a, (flagArgs{"unknown", "add"}));
     EXPECT_TRUE(cli.canTake("list"));
@@ -279,14 +298,6 @@ TEST_F(stackerTest, helpListsEveryFlagOnce) {
     EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
 }
 
-TEST_F(stackerTest, projectAndDryRunAreOnlyForProgramsAddingThem) {
-    stacker bare("bare", "1.0.0", "bare - no commands");
-    EXPECT_EQ(bare.run({"--help"}, out, err), 0);
-    EXPECT_NE(out.str().find("--format"), std::string::npos);
-    EXPECT_EQ(out.str().find("--project"), std::string::npos);
-    EXPECT_EQ(out.str().find("--dry-run"), std::string::npos);
-}
-
 TEST_F(stackerTest, showsItsVersion) {
     EXPECT_EQ(run({"--version"}), 0);
     EXPECT_EQ(out.str(), "pod 1.2.3\n");
@@ -295,23 +306,4 @@ TEST_F(stackerTest, showsItsVersion) {
 TEST_F(stackerTest, reportsAFilesystemError) {
     EXPECT_EQ(run({"add", "throw"}), 1);
     EXPECT_NE(err.str().find("IO_ERROR: "), std::string::npos);
-}
-
-TEST_F(stackerTest, findsTheNearestManifest) {
-    const fs::path app = fs::canonical(TEST_DATA "/workspace/app");
-    EXPECT_EQ(projectFlag().find(app / "src"), app);
-    EXPECT_EQ(projectFlag().find(app), app);
-}
-
-TEST_F(stackerTest, aNamedProjectWinsAndNeverWalksUp) {
-    const fs::path workspace = fs::canonical(TEST_DATA "/workspace");
-    auto find = [](const fs::path& from, const std::string& project) {
-        projectFlag it;
-        it.setDir(project);
-        return it.find(from);
-    };
-    EXPECT_EQ(find(workspace / "app", ".."), workspace);
-    EXPECT_EQ(find(workspace, "app"), workspace / "app");
-    for(const nchar* bad: {"src", "missing", "src/main.byeol"})
-        EXPECT_TRUE(find(workspace / "app", bad).empty()) << bad;
 }

@@ -42,7 +42,6 @@ add_executable(${moduleName} ${sources})
 
 find_package(Threads REQUIRED)
 target_link_libraries(${moduleName} PRIVATE ${libraries})
-target_compile_definitions(${moduleName} PRIVATE TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 include(GoogleTest)
 gtest_discover_tests(${moduleName})
