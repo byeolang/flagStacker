@@ -72,7 +72,7 @@ TEST_F(reporterTest, stelaNamesAFailureWithoutACode) {
     ASSERT_TRUE(doc);
     EXPECT_FALSE(doc->sub("success").asBool());
     ASSERT_EQ(doc->sub("errors").len(), 1);
-    EXPECT_EQ(doc->sub("errors").sub(0).sub("code").asStr(), "FAILED");
+    EXPECT_EQ(doc->sub("errors").sub(0).sub("code").asStr(), "EXITED");
     EXPECT_EQ(doc->sub("errors").sub(0).sub("message").asStr(), "ended with status 7");
 }
 

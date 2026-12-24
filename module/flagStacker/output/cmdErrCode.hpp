@@ -12,7 +12,8 @@
  */
 namespace by::cmdErrCode {
 #define PAIRX BY_CMD_ERR
-    PAIRX(FAILED, "ended with status %s")
+    // not FAILED: windows.h has a macro of that name.
+    PAIRX(EXITED, "ended with status %s")
     PAIRX(IO_ERROR, "%s")
 
     // arguments:

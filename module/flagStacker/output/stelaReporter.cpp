@@ -32,7 +32,7 @@ namespace by {
         arrStela* _makeErrs(const cmdRes& res) {
             cmdErrs errs = res.getErrs();
             // a program may end with nothing but a status, and a reader still needs a code to check.
-            if(errs.len() <= 0) errs.add(cmdErrCode::FAILED.with(std::to_string(res.getStatus())));
+            if(errs.len() <= 0) errs.add(cmdErrCode::EXITED.with(std::to_string(res.getStatus())));
 
             auto* ret = new arrStela("errors");
             for(const cmdErr& e: errs) {
