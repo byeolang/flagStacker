@@ -10,7 +10,7 @@ FetchContent_Declare(
     indep_dep
     SOURCE_SUBDIR build
     GIT_REPOSITORY https://github.com/byeolang/indep/
-    GIT_TAG 2ff4d165e5d300abf9bc49729d86188781c1f2e4
+    GIT_TAG 3f7aad19100c5f6e2323dbfc63ab206deeb1167e
     GIT_SHALLOW FALSE
 )
 
