@@ -6,7 +6,7 @@ namespace by {
 
     const nchar* me::getName() const { return "text"; }
 
-    void me::write(const cmdResult& res, std::ostream& out, std::ostream& err) const {
+    void me::write(const cmdRes& res, std::ostream& out, std::ostream& err) const {
         const std::string& msg = res.getMessage();
         const nbool ok = res.isOk();
         WHEN(msg.empty() && res.getCode().empty()) .ret();

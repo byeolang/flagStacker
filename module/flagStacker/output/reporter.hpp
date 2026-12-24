@@ -1,7 +1,7 @@
 /** @file */
 #pragma once
 
-#include "flagStacker/output/cmdResult.hpp"
+#include "flagStacker/output/cmdRes.hpp"
 
 namespace by {
 
@@ -19,6 +19,6 @@ namespace by {
     public:
         /** @return what `--format` takes to pick this. */
         virtual const nchar* getName() const = 0;
-        virtual void write(const cmdResult& res, std::ostream& out, std::ostream& err) const = 0;
+        virtual void write(const cmdRes& res, std::ostream& out, std::ostream& err) const = 0;
     };
 }

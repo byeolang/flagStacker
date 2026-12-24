@@ -14,6 +14,6 @@ namespace by {
 
     public:
         const nchar* getName() const override;
-        void write(const cmdResult& res, std::ostream& out, std::ostream& err) const override;
+        void write(const cmdRes& res, std::ostream& out, std::ostream& err) const override;
     };
 }

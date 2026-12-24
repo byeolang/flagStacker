@@ -2,7 +2,7 @@
 #pragma once
 
 #include "flagStacker/flag/flag.hpp"
-#include "flagStacker/output/cmdResult.hpp"
+#include "flagStacker/output/cmdRes.hpp"
 
 namespace by {
 
@@ -17,7 +17,7 @@ namespace by {
 
     public:
         /** @param tray the name it was called by, then its arguments. */
-        virtual cmdResult run(const flagArgs& tray, stacker& s) = 0;
+        virtual cmdRes run(const flagArgs& tray, stacker& s) = 0;
         /**
          * @return whether it runs whatever else was given, a bad argument included. only the first
          *         one runs when several are given.

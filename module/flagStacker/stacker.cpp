@@ -20,25 +20,25 @@ namespace by {
     }
 
     nint me::run(const flagArgs& a, std::ostream& out, std::ostream& err) {
-        const cmdResult res = work(a);
+        const cmdRes res = work(a);
         _reporter->write(res, out, err);
         return res.getStatus();
     }
 
-    cmdResult me::work(const flagArgs& a) {
+    cmdRes me::work(const flagArgs& a) {
         flagArgs rest(a);
         res r = NOT_MATCH;
         while((r = take(rest)) == NOT_MATCH) {
             setError("unexpected argument: " + rest[0]);
             rest.erase(rest.begin());
         }
-        WHEN(!_checkFlags()) .ret(cmdResult::invalidArgument(_error));
-        WHEN(r == EXIT_PROGRAM) .ret(cmdResult::success());
+        WHEN(!_checkFlags()) .ret(cmdRes::invalidArgument(_error));
+        WHEN(r == EXIT_PROGRAM) .ret(cmdRes::success());
         WHEN(!_command) .ret(_onNoCommand());
 
         try {
             return _command->run(_tray, *this);
-        } catch(const std::filesystem::filesystem_error& e) { return cmdResult::failure("IO_ERROR", e.what()); }
+        } catch(const std::filesystem::filesystem_error& e) { return cmdRes::failure("IO_ERROR", e.what()); }
     }
 
     me::res me::take(flagArgs& a) { return take(a, *this); }
@@ -104,7 +104,7 @@ namespace by {
         tray.push_back(new verFlag());
     }
 
-    cmdResult me::_onNoCommand() { return cmdResult::invalidArgument("missing command"); }
+    cmdRes me::_onNoCommand() { return cmdRes::invalidArgument("missing command"); }
 
     nbool me::_checkFlags() {
         WHEN(_command && _command->isPrior()) .ret(true);

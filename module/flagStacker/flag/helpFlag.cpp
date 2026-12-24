@@ -24,11 +24,11 @@ namespace by {
         return s.getTitle().empty() ? usage : s.getTitle() + "\n" + usage;
     }
 
-    cmdResult me::run(const flagArgs&, stacker& s) {
+    cmdRes me::run(const flagArgs&, stacker& s) {
         std::stringstream ss;
         ss << _getHeader(s);
         for(const flag* f: s.getFlags())
             ss << "  " << std::left << std::setw(24) << f->getName() << f->getDescription() << "\n";
-        return cmdResult::success(ss.str());
+        return cmdRes::success(ss.str());
     }
 }

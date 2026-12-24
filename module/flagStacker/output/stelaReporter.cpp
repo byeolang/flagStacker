@@ -29,7 +29,7 @@ namespace by {
 
     const nchar* me::getName() const { return "stela"; }
 
-    void me::write(const cmdResult& res, std::ostream& out, std::ostream&) const {
+    void me::write(const cmdRes& res, std::ostream& out, std::ostream&) const {
         const nbool ok = res.isOk();
         defStela root("root");
         root.put(new numStela(SCHEMA_VER, "schemaVer"));

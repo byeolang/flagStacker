@@ -34,7 +34,7 @@ namespace by {
         BY(ME(stacker, flagable))
 
     public:
-        /** @param title one line for the help, such as `NebularPods - package manager for Byeol`. */
+        /** @param title one line for the help, such as `nebularPods - package manager for Byeol`. */
         stacker(const std::string& name = "", const std::string& ver = "", const std::string& title = "");
         stacker(const me&) = delete;
         virtual ~stacker();
@@ -49,7 +49,7 @@ namespace by {
          */
         nint run(const flagArgs& a, std::ostream& out = std::cout, std::ostream& err = std::cerr);
         /** @brief reads a and runs its command, for a program that reports in its own way. */
-        cmdResult work(const flagArgs& a);
+        cmdRes work(const flagArgs& a);
 
         using flagable::take;
         /** @brief only reads: it leaves in a what no flag took, and runs no command. */
@@ -74,7 +74,7 @@ namespace by {
     protected:
         virtual void _initFlags(flags& tray) const;
         /** @brief what to do when no command was given, which is an error unless overridden. */
-        virtual cmdResult _onNoCommand();
+        virtual cmdRes _onNoCommand();
 
     private:
         res take(flagArgs& a, stacker& s) override;

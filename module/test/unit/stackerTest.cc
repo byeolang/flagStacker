@@ -15,7 +15,7 @@ namespace {
 
         const nchar* getDescription() const override { return "lists pods."; }
 
-        cmdResult run(const flagArgs&, stacker&) override { return cmdResult::success("listed"); }
+        cmdRes run(const flagArgs&, stacker&) override { return cmdRes::success("listed"); }
 
     protected:
         const strings& _getRegExpr() const override {
@@ -34,9 +34,9 @@ namespace {
 
         ncnt getArgCount() const override { return 1; }
 
-        cmdResult run(const flagArgs& tray, stacker&) override {
+        cmdRes run(const flagArgs& tray, stacker&) override {
             if(tray[1] == "throw") throw fs::filesystem_error("no file", std::error_code());
-            return cmdResult::success((isForced ? "replaced " : "added ") + tray[1] + from);
+            return cmdRes::success((isForced ? "replaced " : "added ") + tray[1] + from);
         }
 
     public:
@@ -270,7 +270,7 @@ TEST_F(stackerTest, takeOnlyReads) {
 TEST_F(stackerTest, aProgramWithoutCommandsRunsOnItsOwn) {
     class runner: public stacker {
     protected:
-        cmdResult _onNoCommand() override { return cmdResult::exit(7); }
+        cmdRes _onNoCommand() override { return cmdRes::exit(7); }
     };
 
     EXPECT_EQ(runner().run({}, out, err), 7);

@@ -9,8 +9,8 @@ namespace by {
      * @ingroup flagStacker
      * @brief how a program ended, whatever the output format is
      */
-    class _nout cmdResult {
-        BY(ME(cmdResult))
+    class _nout cmdRes {
+        BY(ME(cmdRes))
 
     public:
         enum status {
@@ -40,7 +40,7 @@ namespace by {
         const std::vector<tstr<stela>>& getDetails() const;
 
     private:
-        cmdResult(nint state, const std::string& code, const std::string& message);
+        cmdRes(nint state, const std::string& code, const std::string& message);
 
     private:
         nint _status;

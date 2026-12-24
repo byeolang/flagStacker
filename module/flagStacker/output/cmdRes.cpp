@@ -1,9 +1,9 @@
-#include "flagStacker/output/cmdResult.hpp"
+#include "flagStacker/output/cmdRes.hpp"
 
 namespace by {
-    BY(DEF_ME(cmdResult))
+    BY(DEF_ME(cmdRes))
 
-    me::cmdResult(nint state, const std::string& code, const std::string& message):
+    me::cmdRes(nint state, const std::string& code, const std::string& message):
         _status(state), _code(code), _message(message) {}
 
     me me::success(const std::string& message) { return me(OK, "", message); }

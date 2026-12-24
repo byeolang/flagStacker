@@ -14,5 +14,5 @@ namespace by {
         return inner;
     }
 
-    cmdResult me::run(const flagArgs&, stacker& s) { return cmdResult::success(s.getName() + " " + s.getVer()); }
+    cmdRes me::run(const flagArgs&, stacker& s) { return cmdRes::success(s.getName() + " " + s.getVer()); }
 }
