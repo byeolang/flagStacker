@@ -1,7 +1,7 @@
 /** @file */
 #pragma once
 
-#include "flagStacker/common.hpp"
+#include "flagStacker/output/cmdErrs.hpp"
 
 namespace by {
 
@@ -21,18 +21,22 @@ namespace by {
 
     public:
         static me success(const std::string& message = "");
-        /** @param code a name a program can check, such as `NO_PROJECT`. */
-        static me failure(const std::string& code, const std::string& message);
-        static me invalidArgument(const std::string& message);
+        static me failure(const cmdErr& err);
+        static me invalidArgument(const cmdErr& err);
+        static me invalidArgument(const cmdErrs& errs);
         /** @brief for what already told its user everything, such as another process. */
         static me exit(nint status);
 
     public:
+        /** @return false once there is an error. */
         nbool isOk() const;
-        /** @return the exit code for the process. */
+        /** @return the exit code for the process. an error makes OK FAILED. */
         nint getStatus() const;
-        const std::string& getCode() const;
+        /** @return what a success tells. a failure tells it in @ref getErrs. */
         const std::string& getMessage() const;
+
+        cmdErrs& getErrs();
+        const cmdErrs& getErrs() const BY_CONST_FUNC(getErrs());
 
         /** adds a typed field that only a format for programs shows. */
         me& addDetail(const stela& it);
@@ -40,12 +44,12 @@ namespace by {
         const std::vector<tstr<stela>>& getDetails() const;
 
     private:
-        cmdRes(nint state, const std::string& code, const std::string& message);
+        cmdRes(nint state, const std::string& message = "");
 
     private:
         nint _status;
-        std::string _code;
         std::string _message;
+        cmdErrs _errs;
         std::vector<tstr<stela>> _details;
     };
 } // namespace by

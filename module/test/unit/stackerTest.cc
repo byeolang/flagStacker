@@ -157,15 +157,26 @@ TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromRunning) {
     for(const flagArgs& a: all) {
         EXPECT_EQ(run(a), 2);
         EXPECT_EQ(out.str(), "");
-        EXPECT_NE(err.str().find("INVALID_ARGUMENT: "), std::string::npos);
+        EXPECT_NE(err.str(), "");
     }
 }
 
 TEST_F(stackerTest, refusesAnOptionTheCommandHasNoUseFor) {
     EXPECT_EQ(run({"list", "--force"}), 2);
-    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: `list` doesn't take --force\n");
+    EXPECT_EQ(err.str(), "UNUSED_OPTION: `list` doesn't take --force\n");
     EXPECT_EQ(run({"--from", "here", "list"}), 2);
-    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: `list` doesn't take --from\n");
+    EXPECT_EQ(err.str(), "UNUSED_OPTION: `list` doesn't take --from\n");
+}
+
+TEST_F(stackerTest, reportsEveryBadArgument) {
+    EXPECT_EQ(run({"list", "--a", "--force", "--b", "--from"}), 2);
+    EXPECT_EQ(out.str(), "");
+    EXPECT_EQ(err.str(),
+        "UNEXPECTED_ARG: unexpected argument: --a\n"
+        "UNEXPECTED_ARG: unexpected argument: --b\n"
+        "MISSING_ARG: missing argument: `--from <folder>`\n"
+        "UNUSED_OPTION: `list` doesn't take --force\n"
+        "UNUSED_OPTION: `list` doesn't take --from\n");
 }
 
 TEST_F(stackerTest, theLastOfARepeatedOptionWins) {
@@ -181,7 +192,7 @@ TEST_F(stackerTest, anArgumentMayStartWithAHyphen) {
 TEST_F(stackerTest, anOptionIsNotAnArgument) {
     EXPECT_EQ(run({"add", "--force"}), 2);
     EXPECT_EQ(out.str(), "");
-    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: missing argument: `add <pod>`\n");
+    EXPECT_EQ(err.str(), "MISSING_ARG: missing argument: `add <pod>`\n");
     EXPECT_EQ(run({"add", "hello", "--from", "--format", "stela"}), 2);
     EXPECT_NE(out.str().find("missing argument"), std::string::npos);
 }
@@ -255,7 +266,9 @@ TEST_F(stackerTest, onlyTheFirstPriorCommandRuns) {
 
 TEST_F(stackerTest, aMissingArgumentIsNotLeftForAnotherFlag) {
     EXPECT_EQ(run({"list", "--from"}), 2);
-    EXPECT_EQ(err.str(), "INVALID_ARGUMENT: missing argument: `--from <folder>`\n");
+    EXPECT_EQ(err.str(),
+        "MISSING_ARG: missing argument: `--from <folder>`\n"
+        "UNUSED_OPTION: `list` doesn't take --from\n");
 }
 
 TEST_F(stackerTest, takeOnlyReads) {

@@ -1,4 +1,5 @@
 #include "flagStacker/output/stelaReporter.hpp"
+#include "flagStacker/output/cmdErrCode.hpp"
 
 #include <stela/visitor/writer/stelaWriter.hpp>
 
@@ -27,6 +28,23 @@ namespace by {
         };
     }
 
+    namespace {
+        arrStela* _makeErrs(const cmdRes& res) {
+            cmdErrs errs = res.getErrs();
+            // a program may end with nothing but a status, and a reader still needs a code to check.
+            if(errs.len() <= 0) errs.add(cmdErrCode::FAILED.with(std::to_string(res.getStatus())));
+
+            auto* ret = new arrStela("errors");
+            for(const cmdErr& e: errs) {
+                auto* elem = new defStela(std::to_string(ret->len()));
+                elem->put(new strStela(e.getCode(), "code"));
+                elem->put(new strStela(e.getMsg(), "message"));
+                ret->put(elem);
+            }
+            return ret;
+        }
+    }
+
     const nchar* me::getName() const { return "stela"; }
 
     void me::write(const cmdRes& res, std::ostream& out, std::ostream&) const {
@@ -34,16 +52,10 @@ namespace by {
         defStela root("root");
         root.put(new numStela(SCHEMA_VER, "schemaVer"));
         root.put(new boolStela(ok, "success"));
-
-        defStela* block = &root;
-        if(!ok) {
-            block = new defStela("error");
-            root.put(block);
-            block->put(new strStela(res.getCode().empty() ? "FAILED" : res.getCode(), "code"));
-        }
-        if(!res.getMessage().empty()) block->put(new strStela(res.getMessage(), "message"));
+        if(!res.getMessage().empty()) root.put(new strStela(res.getMessage(), "message"));
+        if(!ok) root.put(_makeErrs(res));
         for(const auto& detail: res.getDetails())
-            block->put(*detail);
+            root.put(*detail);
         out << responseWriter().write(root);
     }
 } // namespace by

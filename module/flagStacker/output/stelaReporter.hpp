@@ -11,9 +11,10 @@ namespace by {
      * @code
      *  schemaVer := 1
      *  success := false
-     *  def error
-     *      code := "NO_PROJECT"
-     *      message := "cannot find manifest.stela"
+     *  errors := {
+     *      def: code := "UNEXPECTED_ARG", message := "unexpected argument: --a",
+     *      def: code := "UNEXPECTED_ARG", message := "unexpected argument: --b",
+     *  }
      * @endcode
      */
     class _nout stelaReporter: public reporter {

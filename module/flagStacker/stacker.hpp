@@ -26,8 +26,9 @@ namespace by {
      *  return podStacker().run(flagArgs(argv + 1, argv + argc));
      * @endcode
      *
-     * a bad argument doesn't stop the reading, so `--format` applies to the error wherever it
-     * stands. nothing but a prior command, such as `--help`, runs once there was an error.
+     * a bad argument doesn't stop the reading, so every one is reported, and in the format of
+     * `--format` wherever it stands. nothing but a prior command, such as `--help`, runs once
+     * there was an error.
      * an instance is good for one command line.
      */
     class _nout stacker: public flagable {
@@ -62,14 +63,18 @@ namespace by {
         const std::string& getTitle() const;
 
     public:
-        // for flags to call. these give false, with the error set, when they refuse.
+        // for flags to call. these give false, with an error added, when they refuse.
+        /**
+         * @brief keeps cmd to run it once every argument is read, since its options may come after it.
+         * @details a second command is refused, but a prior one takes the place of any other. among
+         * prior ones the first stays.
+         */
         nbool setCommand(command& cmd, const flagArgs& tray);
         nbool setReporter(const std::string& format);
-        /**
-         * @brief only the first error is reported.
-         * @return false, so a failing path can end with `.ret(setError(...))`.
-         */
-        nbool setError(const std::string& msg);
+
+        /** @brief errors in the arguments so far. with any, no command but a prior one runs. */
+        cmdErrs& getErrs();
+        const cmdErrs& getErrs() const BY_CONST_FUNC(getErrs());
 
     protected:
         virtual void _initFlags(flags& tray) const;
@@ -94,6 +99,6 @@ namespace by {
         command* _command = nullptr;
         flagArgs _tray;
         std::unique_ptr<reporter> _reporter;
-        std::string _error;
+        cmdErrs _errs;
     };
 } // namespace by

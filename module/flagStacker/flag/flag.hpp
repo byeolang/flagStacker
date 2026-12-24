@@ -9,8 +9,6 @@ namespace by {
     class command;
     class stacker;
 
-    typedef std::vector<std::string> strings;
-
     /** @ingroup frontend
      *  @brief Base class for command-line flag handling
      *  @details Handles flags commonly seen in shell-based programs. Note this class doesn't

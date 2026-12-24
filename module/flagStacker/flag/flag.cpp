@@ -1,4 +1,5 @@
 #include "flagStacker/flag/flag.hpp"
+#include "flagStacker/output/cmdErrCode.hpp"
 #include "flagStacker/stacker.hpp"
 #include <regex>
 
@@ -49,7 +50,7 @@ namespace by {
         // handle option arguments:
         // without them it's still taken: left behind, a flag matching anything would read the name as its own.
         WHEN(!_hasArgs(a, getArgCount(), s))
-            .ret((s.setError(std::string("missing argument: `") + getName() + "`"), tray.clear(), 1));
+            .ret((s.getErrs().add(cmdErrCode::MISSING_ARG.with(getName())), tray.clear(), 1));
         deleteOptionCnt += getArgCount();
         for(int n = 1; n < 1 + getArgCount(); n++)
             tray.push_back(a[n]);
