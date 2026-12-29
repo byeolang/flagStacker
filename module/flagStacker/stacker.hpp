@@ -1,7 +1,7 @@
 /** @file */
 #pragma once
 
-#include "flagStacker/flag/command.hpp"
+#include "flagStacker/flag/flag.hpp"
 #include "flagStacker/output/reporter.hpp"
 
 #include <iostream>
@@ -11,10 +11,9 @@ namespace by {
 
     /**
      * @ingroup flagStacker
-     * @brief reads the command line of a program, runs its command and reports the result
-     * @details derive from it and list a @ref flag for each option and a @ref command for each
-     *          command. help, version and format come from this class, unless _initFlags()
-     *          leaves super out.
+     * @brief takes the command line of a program and reports the result
+     * @details derive from it and list a @ref flag for each option and a @ref cmd for each command.
+     *          help, version and format come from this class, unless _initFlags() leaves super out.
      * @code
      *  podStacker::podStacker(): super("neb", NEB_VERSION) {}
      *
@@ -23,12 +22,14 @@ namespace by {
      *      super::_initFlags(tray);
      *  }
      *
-     *  return podStacker().run(flagArgs(argv + 1, argv + argc));
+     *  flagArgs args(argv + 1, argv + argc);
+     *  return podStacker().take(args).getStatus();
      * @endcode
      *
-     * a bad argument doesn't stop the reading, so every one is reported, and in the format of
-     * `--format` wherever it stands. nothing but a prior command, such as `--help`, runs once
-     * there was an error.
+     * the command line is split into the command and its options first. then the options it has a use for
+     * are taken, and the command after all of them. a bad argument doesn't stop this, so every one is
+     * reported, and in the format of `--format` wherever it stands. the command isn't taken once there
+     * was an error.
      * an instance is good for one command line.
      */
     class _nout stacker: public flagable {
@@ -45,17 +46,14 @@ namespace by {
 
     public:
         /**
-         * @brief @ref work, then writes the result in the format the user picked
-         * @return the exit code for the process.
+         * @brief takes a, then writes the result in the format the user picked
+         * @param a only the command and its arguments are left in it.
+         * @return cmdRes::notMatch() when no command was given though every argument was fine. nothing
+         *         is written then: what to do is up to the program.
          */
-        nint run(const flagArgs& a, std::ostream& out = std::cout, std::ostream& err = std::cerr);
-        /** @brief reads a and runs its command, for a program that reports in its own way. */
-        cmdRes work(const flagArgs& a);
-
-        using flagable::take;
-        /** @brief only reads: it leaves in a what no flag took, and runs no command. */
-        res take(flagArgs& a);
+        cmdRes take(flagArgs& a, std::ostream& out = std::cout, std::ostream& err = std::cerr);
         nbool canTake(const std::string& pattern) const override;
+        nbool isCmd() const override;
 
         const flags& getFlags() const;
         const std::string& getName() const;
@@ -63,41 +61,46 @@ namespace by {
         const std::string& getTitle() const;
 
     public:
-        // for flags to call. these give false, with an error added, when they refuse.
-        /**
-         * @brief keeps cmd to run it once every argument is read, since its options may come after it.
-         * @details a second command is refused, but a prior one takes the place of any other. among
-         * prior ones the first stays.
-         */
-        nbool setCommand(command& cmd, const flagArgs& tray);
+        // for flags to call:
+        /** @return false, with an error added, when there is no such format. */
         nbool setReporter(const std::string& format);
 
-        /** @brief errors in the arguments so far. with any, no command but a prior one runs. */
+        /** @brief errors in the arguments so far. with any, the command isn't taken. */
         cmdErrs& getErrs();
         const cmdErrs& getErrs() const BY_CONST_FUNC(getErrs());
+        const cmdErr& reportErr(const cmdErr& it);
 
     protected:
         virtual void _initFlags(flags& tray) const;
-        /** @brief what to do when no command was given, which is an error unless overridden. */
-        virtual cmdRes _onNoCommand();
 
     private:
-        res take(flagArgs& a, stacker& s) override;
-        nbool _checkFlags();
-
-    private:
-        struct taken {
-            const flag* by;
-            std::string name;
+        /** @brief an option found in a command line, which waits for the command to be known. */
+        struct option {
+            flag* it;
+            /** the name it was called by, then its arguments. */
+            flagArgs args;
         };
 
+    private:
+        cmdRes take(flagArgs& a, stacker& s) override;
+        /**
+         * @brief moves every option from a to options, which leaves the command and its arguments.
+         * @return the command, or null.
+         */
+        flag* _parse(flagArgs& a, std::vector<option>& options);
+        /** @param cmd null when there is none. an option it has no use for is reported, not taken. */
+        void _takeOptions(std::vector<option>& options, const flag* cmd);
+        cmdRes _takeCmd(flag& cmd, flagArgs& a);
+        /** @brief splits `-vh` at a[at] into `-v -h`, if it is what takes `-v`. */
+        void _splitCluster(const flag& it, flagArgs& a, size_t at) const;
+        /** @return what takes arg, or null. */
+        flag* _findFlag(const std::string& arg) const;
+
+    private:
         std::string _name;
         std::string _ver;
         std::string _title;
         mutable flags _flags;
-        std::vector<taken> _takens;
-        command* _command = nullptr;
-        flagArgs _tray;
         std::unique_ptr<reporter> _reporter;
         cmdErrs _errs;
     };

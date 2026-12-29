@@ -7,25 +7,25 @@ using namespace by;
 namespace fs = std::filesystem;
 
 namespace {
-    class listCmd: public command {
-        BY(ME(listCmd, command))
+    class listCmd: public cmd {
+        BY(ME(listCmd, cmd))
 
     public:
         const nchar* getName() const override { return "list"; }
 
         const nchar* getDescription() const override { return "lists pods."; }
 
-        cmdRes run(const flagArgs&, stacker&) override { return cmdRes::success("listed"); }
-
     protected:
         const strings& _getRegExpr() const override {
             static strings inner{"^list$"};
             return inner;
         }
+
+        cmdRes _onTake(const flagArgs&, stacker&) override { return cmdRes::success("listed"); }
     };
 
-    class addCmd: public command {
-        BY(ME(addCmd, command))
+    class addCmd: public cmd {
+        BY(ME(addCmd, cmd))
 
     public:
         const nchar* getName() const override { return "add <pod>"; }
@@ -33,11 +33,6 @@ namespace {
         const nchar* getDescription() const override { return "adds a pod."; }
 
         ncnt getArgCount() const override { return 1; }
-
-        cmdRes run(const flagArgs& tray, stacker&) override {
-            if(tray[1] == "throw") throw fs::filesystem_error("no file", std::error_code());
-            return cmdRes::success((isForced ? "replaced " : "added ") + tray[1] + from);
-        }
 
     public:
         std::string from;
@@ -47,6 +42,11 @@ namespace {
         const strings& _getRegExpr() const override {
             static strings inner{"^add$"};
             return inner;
+        }
+
+        cmdRes _onTake(const flagArgs& tray, stacker&) override {
+            if(tray[1] == "throw") throw fs::filesystem_error("no file", std::error_code());
+            return cmdRes::success((isForced ? "replaced " : "added ") + tray[1] + from);
         }
     };
 
@@ -63,7 +63,7 @@ namespace {
 
         ncnt getArgCount() const override { return 1; }
 
-        nbool isFor(const command& cmd) const override { return &cmd == &_cmd; }
+        nbool isFor(const flag& cmd) const override { return &cmd == &_cmd; }
 
     protected:
         const strings& _getRegExpr() const override {
@@ -71,9 +71,9 @@ namespace {
             return inner;
         }
 
-        res _onTake(const flagArgs& tray, stacker&) override {
+        cmdRes _onTake(const flagArgs& tray, stacker&) override {
             _cmd.from = " from " + tray[1];
-            return MATCH;
+            return cmdRes::success();
         }
 
     private:
@@ -91,7 +91,7 @@ namespace {
 
         const nchar* getDescription() const override { return "replaces the pod."; }
 
-        nbool isFor(const command& cmd) const override { return &cmd == &_cmd; }
+        nbool isFor(const flag& cmd) const override { return &cmd == &_cmd; }
 
     protected:
         const strings& _getRegExpr() const override {
@@ -99,9 +99,9 @@ namespace {
             return inner;
         }
 
-        res _onTake(const flagArgs&, stacker&) override {
+        cmdRes _onTake(const flagArgs&, stacker&) override {
             _cmd.isForced = true;
-            return MATCH;
+            return cmdRes::success();
         }
 
     private:
@@ -126,10 +126,12 @@ namespace {
     };
 
     struct stackerTest: public testing::Test {
-        nint run(const flagArgs& a) {
+        nint take(const flagArgs& a) { return take(podTool(), a); }
+
+        nint take(stacker&& s, flagArgs a) {
             out.str("");
             err.str("");
-            return podTool().run(a, out, err);
+            return s.take(a, out, err).getStatus();
         }
 
         std::ostringstream out;
@@ -137,16 +139,15 @@ namespace {
     };
 } // namespace
 
-TEST_F(stackerTest, runsTheCommandWithOptionsAroundIt) {
-    EXPECT_EQ(run({"--from", "here", "add", "hello", "--force"}), 0);
+TEST_F(stackerTest, takesTheCommandAfterOptionsAroundIt) {
+    EXPECT_EQ(take({"--from", "here", "add", "hello", "--force"}), 0);
     EXPECT_EQ(out.str(), "replaced hello from here\n");
-    EXPECT_EQ(run({"list"}), 0);
+    EXPECT_EQ(take({"list"}), 0);
     EXPECT_EQ(out.str(), "listed\n");
 }
 
-TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromRunning) {
+TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromBeingTaken) {
     const std::vector<flagArgs> all = {
-        {},
         {"list", "--unknown"},
         {"list", "list"},
         {"add"},
@@ -155,45 +156,75 @@ TEST_F(stackerTest, anyBadArgumentKeepsTheCommandFromRunning) {
         {"list", "extra"}
     };
     for(const flagArgs& a: all) {
-        EXPECT_EQ(run(a), 2);
+        EXPECT_EQ(take(a), 2);
         EXPECT_EQ(out.str(), "");
         EXPECT_NE(err.str(), "");
     }
 }
 
 TEST_F(stackerTest, refusesAnOptionTheCommandHasNoUseFor) {
-    EXPECT_EQ(run({"list", "--force"}), 2);
+    EXPECT_EQ(take({"list", "--force"}), 2);
     EXPECT_EQ(err.str(), "UNUSED_OPTION: `list` doesn't take --force\n");
-    EXPECT_EQ(run({"--from", "here", "list"}), 2);
+    EXPECT_EQ(take({"--from", "here", "list"}), 2);
     EXPECT_EQ(err.str(), "UNUSED_OPTION: `list` doesn't take --from\n");
 }
 
+TEST_F(stackerTest, neverTakesAnOptionTheCommandHasNoUseFor) {
+    static int taken = 0;
+
+    class countFlag: public forceFlag {
+    public:
+        using forceFlag::forceFlag;
+
+    protected:
+        cmdRes _onTake(const flagArgs&, stacker&) override {
+            taken++;
+            return cmdRes::success();
+        }
+    };
+
+    class countTool: public stacker {
+    protected:
+        void _initFlags(flags& tray) const override {
+            auto* add = new addCmd();
+            tray.push_back(new countFlag(*add));
+            tray.push_back(add);
+            tray.push_back(new listCmd());
+        }
+    };
+
+    EXPECT_EQ(take(countTool(), {"--force", "list"}), 2);
+    EXPECT_EQ(take(countTool(), {"list", "--force"}), 2);
+    EXPECT_EQ(taken, 0);
+    EXPECT_EQ(take(countTool(), {"--force", "add", "hello"}), 0);
+    EXPECT_EQ(taken, 1);
+}
+
 TEST_F(stackerTest, reportsEveryBadArgument) {
-    EXPECT_EQ(run({"list", "--a", "--force", "--b", "--from"}), 2);
+    EXPECT_EQ(take({"list", "--a", "--force", "--b", "--from"}), 2);
     EXPECT_EQ(out.str(), "");
     EXPECT_EQ(err.str(),
         "UNEXPECTED_ARG: unexpected argument: --a\n"
         "UNEXPECTED_ARG: unexpected argument: --b\n"
         "MISSING_ARG: missing argument: `--from <folder>`\n"
-        "UNUSED_OPTION: `list` doesn't take --force\n"
-        "UNUSED_OPTION: `list` doesn't take --from\n");
+        "UNUSED_OPTION: `list` doesn't take --force\n");
 }
 
 TEST_F(stackerTest, theLastOfARepeatedOptionWins) {
-    EXPECT_EQ(run({"--format", "stela", "list", "--format", "text"}), 0);
+    EXPECT_EQ(take({"--format", "stela", "list", "--format", "text"}), 0);
     EXPECT_EQ(out.str(), "listed\n");
 }
 
 TEST_F(stackerTest, anArgumentMayStartWithAHyphen) {
-    EXPECT_EQ(run({"add", "-1", "--from", "-"}), 0);
+    EXPECT_EQ(take({"add", "-1", "--from", "-"}), 0);
     EXPECT_EQ(out.str(), "added -1 from -\n");
 }
 
 TEST_F(stackerTest, anOptionIsNotAnArgument) {
-    EXPECT_EQ(run({"add", "--force"}), 2);
+    EXPECT_EQ(take({"add", "--force"}), 2);
     EXPECT_EQ(out.str(), "");
     EXPECT_EQ(err.str(), "MISSING_ARG: missing argument: `add <pod>`\n");
-    EXPECT_EQ(run({"add", "hello", "--from", "--format", "stela"}), 2);
+    EXPECT_EQ(take({"add", "hello", "--from", "--format", "stela"}), 2);
     EXPECT_NE(out.str().find("missing argument"), std::string::npos);
 }
 
@@ -214,81 +245,227 @@ TEST_F(stackerTest, aFlagTakingAnythingMakesNoValueAnOption) {
         }
     };
 
-    EXPECT_EQ(anyTool().run({"add", "-1"}, out, err), 0);
+    EXPECT_EQ(take(anyTool(), {"add", "-1"}), 0);
     EXPECT_EQ(out.str(), "added -1\n");
-    EXPECT_EQ(anyTool().run({"add", "--force"}, out, err), 2);
+    EXPECT_EQ(take(anyTool(), {"add", "--force"}), 2);
 }
 
-TEST_F(stackerTest, helpWinsOverAnythingElse) {
+TEST_F(stackerTest, refusesASecondCommand) {
+    EXPECT_EQ(take({"list", "add", "hello"}), 2);
+    EXPECT_EQ(out.str(), "");
+    EXPECT_EQ(err.str(), "MANY_COMMANDS: give one command at a time: list and add <pod> found\n");
+}
+
+TEST_F(stackerTest, helpIsACommandLikeAnyOther) {
+    EXPECT_EQ(take({"--help", "--format", "text"}), 0);
+    EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
+
     const std::vector<flagArgs> all = {
-        {"list", "--help"},
-        {"--help", "list"},
-        {"add", "--help"},
-        {"add", "hello", "-h"},
-        {"--help", "--force"},
+        {"list",      "--help"},
+        {"--help",    "list"  },
+        {"add",       "--help"},
         {"--unknown", "--help"},
-        {"--help", "--help"}
+        {"--help",    "--help"}
     };
     for(const flagArgs& a: all) {
-        EXPECT_EQ(run(a), 0);
-        EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
-        EXPECT_EQ(err.str(), "");
+        EXPECT_EQ(take(a), 2);
+        EXPECT_EQ(out.str(), "");
     }
 }
 
-TEST_F(stackerTest, onlyTheFirstPriorCommandRuns) {
-    class priorCmd: public listCmd {
+TEST_F(stackerTest, anArgumentNamedLikeACommandIsNotOne) {
+    EXPECT_EQ(take({"add", "list", "--from", "add"}), 0);
+    EXPECT_EQ(out.str(), "added list from add\n");
+    EXPECT_EQ(take({"--from", "list", "add", "add"}), 0);
+    EXPECT_EQ(out.str(), "added add from list\n");
+}
+
+TEST_F(stackerTest, findsACommandAmongClusteredOptions) {
+    class quietFlag: public formatFlag {
     public:
-        nbool isPrior() const override { return true; }
+        const nchar* getName() const override { return "-q"; }
+
+        ncnt getArgCount() const override { return 0; }
 
     protected:
         const strings& _getRegExpr() const override {
-            static strings inner{"^prior$"};
+            static strings inner{"^-q"};
+            return inner;
+        }
+
+        cmdRes _onTake(const flagArgs&, stacker& s) override {
+            s.setReporter("stela");
+            return cmdRes::success();
+        }
+    };
+
+    class quietTool: public podTool {
+    protected:
+        void _initFlags(flags& tray) const override {
+            podTool::_initFlags(tray);
+            tray.push_back(new quietFlag());
+        }
+    };
+
+    EXPECT_EQ(take(quietTool(), {"-qh"}), 0);
+    EXPECT_NE(out.str().find("success := true"), std::string::npos);
+    EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
+    EXPECT_EQ(take(quietTool(), {"list", "-qh"}), 2);
+    EXPECT_NE(out.str().find("MANY_COMMANDS"), std::string::npos);
+}
+
+TEST_F(stackerTest, clusteredOptionsAreLikeSeparateOnes) {
+    class shortForce: public forceFlag {
+    public:
+        using forceFlag::forceFlag;
+
+    protected:
+        const strings& _getRegExpr() const override {
+            static strings inner{"^-f"};
             return inner;
         }
     };
 
-    class priorTool: public podTool {
+    class shortFrom: public fromFlag {
+    public:
+        using fromFlag::fromFlag;
+
     protected:
-        void _initFlags(flags& tray) const override {
-            podTool::_initFlags(tray);
-            tray.push_back(new priorCmd());
+        const strings& _getRegExpr() const override {
+            static strings inner{"^-r$"};
+            return inner;
         }
     };
 
-    EXPECT_EQ(priorTool().run({"prior", "--help"}, out, err), 0);
+    class shortTool: public stacker {
+    protected:
+        void _initFlags(flags& tray) const override {
+            auto* add = new addCmd();
+            tray.push_back(add);
+            tray.push_back(new shortForce(*add));
+            tray.push_back(new shortFrom(*add));
+            stacker::_initFlags(tray);
+        }
+    };
+
+    EXPECT_EQ(take(shortTool(), {"-fr", "here", "add", "-12"}), 0);
+    EXPECT_EQ(out.str(), "replaced -12 from here\n");
+    EXPECT_EQ(take(shortTool(), {"add", "x", "-rhere"}), 2);
+    EXPECT_EQ(err.str(), "UNEXPECTED_ARG: unexpected argument: -rhere\n");
+    EXPECT_EQ(take(shortTool(), {"-fh"}), 2);
+    EXPECT_EQ(err.str(), "UNUSED_OPTION: `-h, --help` doesn't take -f\n");
+    EXPECT_EQ(take(shortTool(), {"-r", "-fh", "-r", "-h"}), 2);
+    EXPECT_NE(err.str().find("MANY_COMMANDS"), std::string::npos);
+}
+
+TEST_F(stackerTest, aFlagOfAllArgsLeavesNoneToOthers) {
+    class restCmd: public listCmd {
+    public:
+        ncnt getArgCount() const override { return ALL_ARGS; }
+
+    protected:
+        const strings& _getRegExpr() const override {
+            static strings inner{".*"};
+            return inner;
+        }
+
+        cmdRes _onTake(const flagArgs& tray, stacker&) override {
+            std::string all;
+            for(const std::string& a: tray)
+                all += a + ";";
+            return cmdRes::success(all);
+        }
+    };
+
+    class restTool: public podTool {
+    protected:
+        void _initFlags(flags& tray) const override {
+            podTool::_initFlags(tray);
+            tray.push_back(new restCmd());
+        }
+    };
+
+    EXPECT_EQ(take(restTool(), {"-xyz", "list", "--help", "--force"}), 0);
+    EXPECT_EQ(out.str(), "-xyz;list;--help;--force;\n");
+    EXPECT_EQ(take(restTool(), {"list"}), 0);
     EXPECT_EQ(out.str(), "listed\n");
-    out.str("");
-    EXPECT_EQ(priorTool().run({"--help", "prior"}, out, err), 0);
-    EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
-    EXPECT_EQ(out.str().find("listed"), std::string::npos);
 }
 
 TEST_F(stackerTest, aMissingArgumentIsNotLeftForAnotherFlag) {
-    EXPECT_EQ(run({"list", "--from"}), 2);
+    EXPECT_EQ(take({"list", "--from"}), 2);
+    EXPECT_EQ(err.str(), "MISSING_ARG: missing argument: `--from <folder>`\n");
+    EXPECT_EQ(take({"add", "--force", "--bad", "list"}), 2);
     EXPECT_EQ(err.str(),
-        "MISSING_ARG: missing argument: `--from <folder>`\n"
-        "UNUSED_OPTION: `list` doesn't take --from\n");
+        "MISSING_ARG: missing argument: `add <pod>`\n"
+        "UNEXPECTED_ARG: unexpected argument: --bad\n"
+        "UNUSED_OPTION: `list` doesn't take --force\n");
 }
 
-TEST_F(stackerTest, takeOnlyReads) {
+TEST_F(stackerTest, leavesOnlyTheCommand) {
     podTool cli;
-    flagArgs a = {"--force", "list", "unknown", "add"};
-    EXPECT_EQ(cli.take(a), flag::NOT_MATCH);
-    EXPECT_EQ(a, (flagArgs{"unknown", "add"}));
+    flagArgs a = {"--force", "add", "hello", "unknown", "--from", "here", "--b"};
+    EXPECT_EQ(cli.take(a, out, err).getStatus(), 2);
+    EXPECT_EQ(a, (flagArgs{"add", "hello"}));
     EXPECT_TRUE(cli.canTake("list"));
     EXPECT_FALSE(cli.canTake("unknown"));
 }
 
-TEST_F(stackerTest, aProgramWithoutCommandsRunsOnItsOwn) {
-    class runner: public stacker {
+TEST_F(stackerTest, withoutACommandTheProgramGoesOn) {
+    const std::vector<flagArgs> all = {
+        {},
+        {"--force"},
+        {"--format", "stela"}
+    };
+    for(flagArgs a: all) {
+        EXPECT_FALSE(podTool().take(a, out, err).isMatch());
+        EXPECT_EQ(out.str() + err.str(), "");
+    }
+    EXPECT_EQ(take({"--unknown"}), 2);
+    EXPECT_NE(err.str(), "");
+}
+
+TEST_F(stackerTest, reportsWhatAnOptionReported) {
+    class badFlag: public forceFlag {
+    public:
+        using forceFlag::forceFlag;
+
     protected:
-        cmdRes _onNoCommand() override { return cmdRes::exit(7); }
+        cmdRes _onTake(const flagArgs&, stacker& s) override {
+            s.reportErr(cmdErr("BAD", "bad option"));
+            return cmdRes::success();
+        }
     };
 
-    EXPECT_EQ(runner().run({}, out, err), 7);
-    EXPECT_EQ(runner().run({"--format", "text"}, out, err), 7);
-    EXPECT_EQ(out.str() + err.str(), "");
+    class badTool: public stacker {
+    protected:
+        void _initFlags(flags& tray) const override {
+            auto* add = new addCmd();
+            tray.push_back(add);
+            tray.push_back(new badFlag(*add));
+        }
+    };
+
+    EXPECT_EQ(take(badTool(), {"add", "hello", "--force"}), 2);
+    EXPECT_EQ(out.str(), "");
+    EXPECT_EQ(err.str(), "BAD: bad option\n");
+}
+
+TEST_F(stackerTest, reportsWhatACommandReported) {
+    class reportCmd: public listCmd {
+    protected:
+        cmdRes _onTake(const flagArgs&, stacker& s) override {
+            s.reportErr(cmdErr("BAD", "bad list"));
+            return cmdRes::success();
+        }
+    };
+
+    class badTool: public stacker {
+    protected:
+        void _initFlags(flags& tray) const override { tray.push_back(new reportCmd()); }
+    };
+
+    EXPECT_EQ(take(badTool(), {"list"}), 1);
+    EXPECT_EQ(err.str(), "BAD: bad list\n");
 }
 
 TEST_F(stackerTest, errorsKeepTheFormatWhereverItStands) {
@@ -298,25 +475,25 @@ TEST_F(stackerTest, errorsKeepTheFormatWhereverItStands) {
         {"add", "hello", "--format", "stela", "--from"}
     };
     for(const flagArgs& a: all) {
-        EXPECT_EQ(run(a), 2);
+        EXPECT_EQ(take(a), 2);
         EXPECT_EQ(err.str(), "");
         EXPECT_NE(out.str().find("success := false"), std::string::npos);
     }
 }
 
 TEST_F(stackerTest, helpListsEveryFlagOnce) {
-    EXPECT_EQ(run({"-h"}), 0);
+    EXPECT_EQ(take({"-h"}), 0);
     for(const nchar* name: {"list", "add <pod>", "--from <folder>", "--format <text|stela>", "--version"})
         EXPECT_NE(out.str().find(std::string("  ") + name + " "), std::string::npos) << name;
     EXPECT_NE(out.str().find("Usage: pod "), std::string::npos);
 }
 
 TEST_F(stackerTest, showsItsVersion) {
-    EXPECT_EQ(run({"--version"}), 0);
+    EXPECT_EQ(take({"--version"}), 0);
     EXPECT_EQ(out.str(), "pod 1.2.3\n");
 }
 
 TEST_F(stackerTest, reportsAFilesystemError) {
-    EXPECT_EQ(run({"add", "throw"}), 1);
+    EXPECT_EQ(take({"add", "throw"}), 1);
     EXPECT_NE(err.str().find("IO_ERROR: "), std::string::npos);
 }

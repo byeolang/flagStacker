@@ -17,8 +17,7 @@ namespace by::cmdErrCode {
     PAIRX(IO_ERROR, "%s")
 
     // arguments:
-    PAIRX(NO_COMMAND, "missing command")
-    PAIRX(MANY_COMMANDS, "give one command at a time")
+    PAIRX(MANY_COMMANDS, "give one command at a time: %s and %s found")
     PAIRX(UNEXPECTED_ARG, "unexpected argument: %s")
     PAIRX(MISSING_ARG, "missing argument: `%s`")
     PAIRX(UNUSED_OPTION, "`%s` doesn't take %s")

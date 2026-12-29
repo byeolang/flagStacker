@@ -3,19 +3,21 @@
 namespace by {
     BY(DEF_ME(cmdRes))
 
-    me::cmdRes(nint state, const std::string& message): _status(state), _message(message) {}
+    me::cmdRes(nint state, const std::string& msg): _status(state), _msg(msg) {}
 
-    me me::success(const std::string& message) { return me(OK, message); }
+    me me::success(const std::string& msg) { return me(OK, msg); }
 
     me me::failure(const cmdErr& err) {
         me ret(FAILED);
-        ret._errs.add(err);
+        ret._errs.push_back(err);
         return ret;
     }
 
+    me me::notMatch() { return me(NOT_MATCH); }
+
     me me::invalidArgument(const cmdErr& err) {
         me ret(INVALID_ARGUMENT);
-        ret._errs.add(err);
+        ret._errs.push_back(err);
         return ret;
     }
 
@@ -29,9 +31,11 @@ namespace by {
 
     nbool me::isOk() const { return getStatus() == OK; }
 
-    nint me::getStatus() const { return _status == OK && _errs.len() > 0 ? FAILED : _status; }
+    nbool me::isMatch() const { return getStatus() != NOT_MATCH; }
 
-    const std::string& me::getMessage() const { return _message; }
+    nint me::getStatus() const { return _status == OK && _errs.size() > 0 ? FAILED : _status; }
+
+    const std::string& me::getMsg() const { return _msg; }
 
     cmdErrs& me::getErrs() { return _errs; }
 

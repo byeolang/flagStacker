@@ -6,7 +6,6 @@
 
 namespace by {
 
-    class command;
     class stacker;
 
     /** @ingroup frontend
@@ -36,9 +35,8 @@ namespace by {
      *  Matches either `^\-S$` or `^\--show-structure$`.
      *
      *  @section consuming_multiple_flag_arguments Consuming multiple flag arguments
-     *  Consider verFlag: when `--version` exists in arguments, it outputs version. After
-     *  operating, it removes `--version` from @ref flagArgs to prevent verFlag from running
-     *  again.
+     *  Consider verFlag: when `--version` exists in arguments, it outputs version.
+     *  @ref stacker takes `--version` alone out of @ref flagArgs and hands it to verFlag.
      *
      *  Now consider @ref bufferSrcFlag, used like:
      *  `--script "main() void: print(\"wow!\")"`
@@ -48,15 +46,16 @@ namespace by {
      *  not just the matched pattern but additional arguments. Each derived flag class can
      *  override `getArgCount()` to specify how many additional arguments to extract.
      *
-     *  @section terminating_flags Terminating flags
-     *  To stop reading right after matching, override `_onTake()` to return EXIT_PROGRAM: no
-     *  command runs then. To continue like bufferSrcFlag, return MATCH.
-     *
-     *  @section command Commands
-     *  A flag is read and applied in order. What has to run after every flag was read,
-     *  such as `install`, `--version` or `--help`, is a @ref command.
+     *  @section commands Commands
+     *  A flag does all it has to in `_onTake()`. An option, such as bufferSrcFlag, keeps what was
+     *  given there. What has to come after every option, such as `install` or `--version`, is a
+     *  @ref cmd: @ref stacker takes it last, wherever it stands.
      */
     class _nout flag: public flagable {
+    public:
+        /** @brief for getArgCount(), to take everything left, options of the program included. */
+        static constexpr ncnt ALL_ARGS = -1;
+
     public:
         virtual ~flag() = default;
 
@@ -64,16 +63,18 @@ namespace by {
         virtual const nchar* getName() const = 0;
         virtual const nchar* getDescription() const = 0;
 
-        /**
-         *  @return false if flag wants to exit program.
-         */
-        virtual res take(flagArgs& a, stacker& s);
+        /** @param a the name it was called by, then its arguments, and nothing else. */
+        cmdRes take(flagArgs& a, stacker& s) override;
 
         /**
          *  @param pattern it's used to determine whether a pattern for a flag or not.
          *                 it usually starts with one or two hyphens.
+         *  @details a short option to cluster needs a pattern without `$`, such as `^-v` for `-vh`. one
+         *           with arguments needs `$`, or `-shere` would be taken as `-s`.
          */
-        virtual nbool canTake(const std::string& pattern) const;
+        nbool canTake(const std::string& pattern) const override;
+
+        nbool isCmd() const override;
 
         /**
          *  when this flag matched to one of args, the value of returning this func will be
@@ -82,32 +83,25 @@ namespace by {
          */
         virtual ncnt getArgCount() const;
 
-        /** @return false when cmd has no use for this flag, which makes the call an error. */
-        virtual nbool isFor(const command& cmd) const;
+        /** @return how many arguments follow this flag at a[at]. it's 0 when one is missing. */
+        ncnt countArgs(const flagArgs& a, size_t at, const stacker& s) const;
+
+        /**
+         *  @param cmd the command given along with this flag.
+         *  @return false when cmd has no use for this flag, which makes the call an error.
+         */
+        virtual nbool isFor(const flag& cmd) const;
 
     protected:
         /**
-         * @brief Deletes arguments from the `flagArgs` list.
-         * @details This method is used internally to remove arguments that have been consumed
-         *          by this flag, preventing them from being processed again by other flags.
-         * @param a The `flagArgs` instance from which arguments are to be deleted.
-         * @param deleteOptionCnt a count indicating how much arguments to delete.
-         */
-        void _delArgs(flagArgs& a, ncnt deleteOptionCnt) const;
-
-        /**
          * @param tray the name it was called by, then its arguments.
-         * @param s what took this flag. report a bad argument with its setError().
+         * @param s what took this flag. report a bad argument with its reportErr().
+         * @return what a cmd ended with. it's ignored for an option, which only sets something: the
+         *         work is for a cmd.
          */
-        virtual res _onTake(const flagArgs& tray, stacker& s) = 0;
+        virtual cmdRes _onTake(const flagArgs& tray, stacker& s) = 0;
 
         virtual const strings& _getRegExpr() const = 0;
-
-    private:
-        /**
-         * @return argument count to be deleted after execution.
-         */
-        ncnt _parseOption(flagArgs& a, flagArgs& tray, stacker& s) const;
     };
 
     typedef std::vector<flag*> flags;

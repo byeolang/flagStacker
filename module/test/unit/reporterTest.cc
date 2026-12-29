@@ -31,7 +31,7 @@ TEST_F(reporterTest, fillsTheMessageInOrder) {
 
 TEST_F(reporterTest, anErrorMakesASuccessFail) {
     cmdRes res = cmdRes::success("half done");
-    res.getErrs().add(NO_POD);
+    res.getErrs().push_back(NO_POD);
     EXPECT_FALSE(res.isOk());
     EXPECT_EQ(res.getStatus(), 1);
 
@@ -79,7 +79,7 @@ TEST_F(reporterTest, stelaNamesAFailureWithoutACode) {
 TEST_F(reporterTest, stelaEscapesUntrustedStrings) {
     const std::string message = "한글 \"12\\34\nsuccess := true\t$99";
     cmdRes res = cmdRes::invalidArgument(cmdErrCode::UNEXPECTED_ARG.with(message));
-    res.getErrs().add(cmdErr("NEXT", message));
+    res.getErrs().push_back(cmdErr("NEXT", message));
     stelaReporter().write(res, out, err);
     auto doc = stelaParser().parse(out.str());
     ASSERT_TRUE(doc);

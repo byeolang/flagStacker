@@ -19,6 +19,6 @@ namespace by {
 
     protected:
         const strings& _getRegExpr() const override;
-        res _onTake(const flagArgs& tray, stacker& s) override;
+        cmdRes _onTake(const flagArgs& tray, stacker& s) override;
     };
 }

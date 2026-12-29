@@ -1,7 +1,7 @@
 /** @file */
 #pragma once
 
-#include "flagStacker/flag/command.hpp"
+#include "flagStacker/flag/cmd.hpp"
 
 namespace by {
 
@@ -10,17 +10,16 @@ namespace by {
      * @brief `-h` and `--help`: every flag of the program
      * @details derive from it to say more than the list.
      */
-    class _nout helpFlag: public command {
-        BY(ME(helpFlag, command))
+    class _nout helpFlag: public cmd {
+        BY(ME(helpFlag, cmd))
 
     public:
         const nchar* getName() const override;
         const nchar* getDescription() const override;
-        nbool isPrior() const override;
-        cmdRes run(const flagArgs& tray, stacker& s) override;
 
     protected:
         const strings& _getRegExpr() const override;
+        cmdRes _onTake(const flagArgs& tray, stacker& s) override;
         /** @return what comes before the list of flags. */
         virtual std::string _getHeader(const stacker& s) const;
     };

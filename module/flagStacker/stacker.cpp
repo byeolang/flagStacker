@@ -12,6 +12,10 @@ namespace by {
 
     BY(DEF_ME(stacker))
 
+    namespace {
+        nbool _isClustered(const std::string& arg) { return arg.size() > 2 && arg[0] == '-' && arg[1] != '-'; }
+    }
+
     me::stacker(const std::string& name, const std::string& ver, const std::string& title):
         _name(name), _ver(ver), _title(title), _reporter(new textReporter()) {}
 
@@ -20,47 +24,87 @@ namespace by {
             delete f;
     }
 
-    nint me::run(const flagArgs& a, std::ostream& out, std::ostream& err) {
-        const cmdRes res = work(a);
-        _reporter->write(res, out, err);
-        return res.getStatus();
+    cmdRes me::take(flagArgs& a, std::ostream& out, std::ostream& err) {
+        const cmdRes ret = take(a, *this);
+        if(ret.isMatch()) _reporter->write(ret, out, err);
+        return ret;
     }
 
-    cmdRes me::work(const flagArgs& a) {
-        flagArgs rest(a);
-        res r = NOT_MATCH;
-        while((r = take(rest)) == NOT_MATCH) {
-            getErrs().add(cmdErrCode::UNEXPECTED_ARG.with(rest[0]));
-            rest.erase(rest.begin());
-        }
-        WHEN(!_checkFlags()) .ret(cmdRes::invalidArgument(_errs));
-        WHEN(r == EXIT_PROGRAM) .ret(cmdRes::success());
-        WHEN(!_command) .ret(_onNoCommand());
+    cmdRes me::take(flagArgs& a, stacker&) {
+        std::vector<option> options;
+        flag* cmd = _parse(a, options);
+        _takeOptions(options, cmd);
 
+        WHEN(_errs.size() > 0) .ret(cmdRes::invalidArgument(_errs));
+        WHEN(!cmd) .ret(cmdRes::notMatch());
+        return _takeCmd(*cmd, a);
+    }
+
+    flag* me::_parse(flagArgs& a, std::vector<option>& options) {
+        flag* cmd = nullptr;
+        for(size_t n = 0; n < a.size();) {
+            flag* it = _findFlag(a[n]);
+            if(!it) {
+                reportErr(cmdErrCode::UNEXPECTED_ARG.with(a[n]));
+                a.erase(a.begin() + n);
+                continue;
+            }
+
+            _splitCluster(*it, a, n);
+            const ncnt argCnt = it->countArgs(a, n, *this);
+            if(argCnt < it->getArgCount()) {
+                reportErr(cmdErrCode::MISSING_ARG.with(it->getName()));
+                a.erase(a.begin() + n);
+                continue;
+            }
+
+            if(it->isCmd()) {
+                if(cmd) reportErr(cmdErrCode::MANY_COMMANDS.with(cmd->getName(), it->getName()));
+                else cmd = it;
+                n += 1 + argCnt;
+                continue;
+            }
+
+            const auto begin = a.begin() + n;
+            const auto end = begin + 1 + argCnt;
+            options.push_back(option{it, flagArgs(begin, end)});
+            a.erase(begin, end);
+        }
+        return cmd;
+    }
+
+    void me::_takeOptions(std::vector<option>& options, const flag* cmd) {
+        for(option& opt: options) {
+            if(cmd && !opt.it->isFor(*cmd)) {
+                reportErr(cmdErrCode::UNUSED_OPTION.with(cmd->getName(), opt.args[0]));
+                continue;
+            }
+            opt.it->take(opt.args, *this);
+        }
+    }
+
+    cmdRes me::_takeCmd(flag& cmd, flagArgs& a) {
         try {
-            return _command->run(_tray, *this);
+            cmdRes ret = cmd.take(a, *this);
+            // it may have reported some rather than returned them.
+            ret.getErrs().insert(ret.getErrs().end(), _errs.begin(), _errs.end());
+            return ret;
         } catch(const std::filesystem::filesystem_error& e) {
             return cmdRes::failure(cmdErrCode::IO_ERROR.with(e.what()));
         }
     }
 
-    me::res me::take(flagArgs& a) { return take(a, *this); }
+    void me::_splitCluster(const flag& it, flagArgs& a, size_t at) const {
+        WHEN(!_isClustered(a[at]) || it.getArgCount() != 0 || !it.canTake(a[at].substr(0, 2))) .ret();
+        const std::string rest = "-" + a[at].substr(2);
+        a[at].resize(2);
+        a.insert(a.begin() + at + 1, rest);
+    }
 
-    me::res me::take(flagArgs& a, stacker&) {
-        while(a.size() > 0) {
-            res r = NOT_MATCH;
-            const std::string name = a[0];
-            for(flag* f: getFlags()) {
-                r = f->take(a, *this);
-                if(r == NOT_MATCH) continue;
-                _takens.push_back({f, name});
-                WHEN(r == EXIT_PROGRAM) .ret(r);
-                break;
-            }
-            WHEN(r == NOT_MATCH) .ret(r); // if all flags couldn't match the first argument.
-        }
-
-        return MATCH;
+    flag* me::_findFlag(const std::string& arg) const {
+        for(flag* f: getFlags())
+            WHEN(f->canTake(arg)) .ret(f);
+        return nullptr;
     }
 
     nbool me::canTake(const std::string& pattern) const {
@@ -68,6 +112,8 @@ namespace by {
             WHEN(f->canTake(pattern)) .ret(true);
         return false;
     }
+
+    nbool me::isCmd() const { return false; }
 
     const flags& me::getFlags() const {
         WHEN(_flags.size() > 0) .ret(_flags);
@@ -81,19 +127,11 @@ namespace by {
 
     const std::string& me::getTitle() const { return _title; }
 
-    nbool me::setCommand(command& cmd, const flagArgs& tray) {
-        WHEN(_command && _command->isPrior()) .ret(true);
-        WHEN(_command && !cmd.isPrior()) .ret((getErrs().add(cmdErrCode::MANY_COMMANDS), false));
-        _command = &cmd;
-        _tray = tray;
-        return true;
-    }
-
     nbool me::setReporter(const std::string& format) {
         std::unique_ptr<reporter> all[] = {std::make_unique<textReporter>(), std::make_unique<stelaReporter>()};
         for(auto& r: all)
             WHEN(format == r->getName()) .ret((_reporter.swap(r), true));
-        getErrs().add(cmdErrCode::UNKNOWN_FORMAT.with(format));
+        reportErr(cmdErrCode::UNKNOWN_FORMAT.with(format));
         return false;
     }
 
@@ -105,14 +143,8 @@ namespace by {
         tray.push_back(new verFlag());
     }
 
-    cmdRes me::_onNoCommand() { return cmdRes::invalidArgument(cmdErrCode::NO_COMMAND); }
-
-    nbool me::_checkFlags() {
-        WHEN(_command && _command->isPrior()) .ret(true);
-
-        if(_command)
-            for(const taken& t: _takens)
-                if(!t.by->isFor(*_command)) getErrs().add(cmdErrCode::UNUSED_OPTION.with(_tray[0], t.name));
-        return _errs.len() <= 0;
+    const cmdErr& me::reportErr(const cmdErr& it) {
+        _errs.push_back(it);
+        return _errs.back();
     }
 } // namespace by

@@ -16,8 +16,8 @@ namespace by {
 
     ncnt me::getArgCount() const { return 1; }
 
-    me::res me::_onTake(const flagArgs& tray, stacker& s) {
+    cmdRes me::_onTake(const flagArgs& tray, stacker& s) {
         s.setReporter(tray[1]);
-        return MATCH;
+        return cmdRes::success();
     }
 }

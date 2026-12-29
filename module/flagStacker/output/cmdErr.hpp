@@ -11,7 +11,7 @@ namespace by {
      * @details every error is defined once, with its message, in @ref cmdErrCode. where one occurs, name
      * it and fill the message in:
      * @code
-     *  s.getErrs().add(cmdErrCode::UNEXPECTED_ARG.with("--a"));
+     *  s.reportErr(cmdErrCode::UNEXPECTED_ARG.with("--a"));
      * @endcode
      */
     class _nout cmdErr {

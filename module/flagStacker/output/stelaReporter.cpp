@@ -32,7 +32,7 @@ namespace by {
         arrStela* _makeErrs(const cmdRes& res) {
             cmdErrs errs = res.getErrs();
             // a program may end with nothing but a status, and a reader still needs a code to check.
-            if(errs.len() <= 0) errs.add(cmdErrCode::EXITED.with(std::to_string(res.getStatus())));
+            if(errs.size() <= 0) errs.push_back(cmdErrCode::EXITED.with(std::to_string(res.getStatus())));
 
             auto* ret = new arrStela("errors");
             for(const cmdErr& e: errs) {
@@ -52,7 +52,7 @@ namespace by {
         defStela root("root");
         root.put(new numStela(SCHEMA_VER, "schemaVer"));
         root.put(new boolStela(ok, "success"));
-        if(!res.getMessage().empty()) root.put(new strStela(res.getMessage(), "message"));
+        if(!res.getMsg().empty()) root.put(new strStela(res.getMsg(), "message"));
         if(!ok) root.put(_makeErrs(res));
         for(const auto& detail: res.getDetails())
             root.put(*detail);

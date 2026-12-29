@@ -14,7 +14,7 @@ namespace by {
     const nchar* me::getName() const { return "text"; }
 
     void me::write(const cmdRes& res, std::ostream& out, std::ostream& err) const {
-        const std::string& msg = res.getMessage();
+        const std::string& msg = res.getMsg();
         if(!msg.empty()) _writeLine(out, msg);
         for(const cmdErr& e: res.getErrs())
             _writeLine(err, e.getCode() + ": " + e.getMsg());
