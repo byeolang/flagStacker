@@ -7,6 +7,9 @@ bin/
 build/.cmake/
 build/module/
 build/_deps/
+build/lib/
+build/compile_commands.json
+.cache/
 .claude/
 
 # release packaging (by_package)
